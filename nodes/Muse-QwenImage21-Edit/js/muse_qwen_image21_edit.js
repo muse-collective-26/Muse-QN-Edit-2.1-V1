@@ -1,15 +1,6 @@
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 
-// [2026-09-21] Boxed-panel visual language ported from Muse-CharacterSheet-H3's
-// own CSS (injectStyles) — same layout, same look, different class prefix
-// ("musequwen21-") so both nodes' stylesheets can coexist on the same page
-// without colliding. Qwen Image 2.1 is a still-image edit model, not a
-// video one: no CUT timeline, no chunk system, no RefMod, no two-stage
-// sampling, no live per-step preview — those are all H3-specific machinery
-// this node has no use for. What's kept: the boxed settings-panel look, the
-// Ref-image upload grid (simplified — no per-ref description/retention,
-// since Qwen just wants <image1>..<image10> tags typed into one prompt).
 
 const HIDDEN_WIDGET_NAMES = ["refs_data", "state_json"];
 const BOXED_WIDGET_NAMES = [
@@ -26,8 +17,6 @@ const ENHANCE_DEFAULT_PROMPT = "Enhance this image to high resolution with rich 
   + "style. The input may be an illustration or a real photograph; preserve the original style.";
 
 function enableQwenCanvasZoom(root) {
-  // DOM panels cover the canvas. Forward ordinary wheel/pinch gestures using
-  // Comfy's own zoom handler and pointer coordinates, never a custom zoom scale.
   root.addEventListener('wheel', event => {
     if (event.shiftKey && !event.ctrlKey && !event.metaKey) {
       const text = event.target?.closest?.('textarea');
@@ -88,11 +77,6 @@ function injectStyles() {
     flex: 0 0 33%; max-width: 33%; min-width: 320px; box-sizing: border-box;
   }
   .musequwen21-right-col { display: flex; flex-direction: column; gap: 12px; flex: 1 1 0%; min-width: 0; box-sizing: border-box; }
-  /* Enhance mode only: stretch the right column to match the (taller) left column's
-     height, so the enhance-slot's own flex:1 has actual extra space to expand into
-     instead of leaving a gap below it. Edit/Text-to-Image leave the default
-     flex-start behavior alone, since their right-column content isn't meant to fill
-     the full height. */
   .musequwen21-right-col.musequwen21-stretch-col { align-self: stretch; }
   .musequwen21-output-col {
     display: flex; flex-direction: column; gap: 12px;
@@ -242,8 +226,6 @@ function injectStyles() {
   .musequwen21-enhance-workspace { flex: 1 1 auto; display: flex; flex-direction: column; }
   .musequwen21-enhance-slot { flex: 1 1 auto; min-height: 480px; }
   .musequwen21-enhance-slot .musequwen21-ref-preview { flex: 1 1 auto; min-height: 0; margin-top: 0; }
-  /* Both the reference grid and Enhance preview show the whole image without
-     stretching or cropping; unused space is letterboxed/pillarboxed. */
   .musequwen21-enhance-slot .musequwen21-ref-preview img { object-fit: contain; }
 
   @media (max-width: 900px) {
@@ -257,8 +239,6 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 
-// Proven-safe widget hider, same pattern used across Muse Collective's other
-// DOM-widget nodes (Combo V2 / Character Sheet H3).
 function hideWidget(w) {
   if (!w) return;
   w.hidden = true;
@@ -341,8 +321,6 @@ class QwenImage21EditEditor {
   }
 
   _syncPanelWidth() {
-    // DOM widget hosts may temporarily report their intrinsic/min-content width
-    // during queue validation. Use graph units, never zoomed screen bounds.
     if (!this.container) return;
     const width = Math.max(1530, (Number(this.node.size?.[0]) || 1550) - 20);
     const value = `${width}px`;
@@ -358,8 +336,6 @@ class QwenImage21EditEditor {
     } catch (error) {
       this.statusEl.textContent = `Could not queue: ${error.message}`;
     } finally {
-      // The submitted prompt has its own state snapshot. A later Run must be fresh,
-      // including when validation or execution of this action fails.
       setState(this.stateWidget, { action: null });
     }
   }
@@ -436,7 +412,6 @@ class QwenImage21EditEditor {
     this._syncModeVisibility();
   }
 
-  // ---- box builders -------------------------------------------------
 
   _buildModeBox() {
     const box = document.createElement("div");
@@ -585,10 +560,6 @@ class QwenImage21EditEditor {
   }
 
   _buildEnhanceSlot() {
-    // Reuses Ref 1's own upload/preview/delete slot (same underlying refs_data storage
-    // Edit mode's Ref 1 uses) but relabeled and sized to fill the space, since Enhance
-    // only ever needs the one image and showing "Ref 1"/"<image1>" here would be
-    // confusing outside the multi-reference edit-tag context those labels are for.
     const slot = this._buildRefSlot(0);
     slot.classList.add("musequwen21-enhance-slot");
     const label = slot.querySelector(".musequwen21-ref-label");
@@ -609,9 +580,6 @@ class QwenImage21EditEditor {
 
     const min = widget.options?.min ?? 0;
     const max = widget.options?.max ?? 100;
-    // ComfyUI stores options.step in its legacy x10 convention (step:10
-    // means "increment by 1"). Callers pass stepOverride when they know the
-    // widget's real step rather than trusting options.step.
     const step = stepOverride ?? (widget.options?.step ?? 1);
     const input = document.createElement("input");
     input.type = "number";
@@ -733,7 +701,6 @@ class QwenImage21EditEditor {
     const checkbox = this.resolutionBox.querySelector('input[type="checkbox"]');
     if (checkbox) checkbox.disabled = isT2I || multiplied;
     for (const {name, row} of this.canvasSizeRows || []) {
-      // Enhance uses alignment even when retaining/multiplying source dimensions.
       const usable = enabled || (isEnhance && name === "multiple");
       row.style.display = usable ? "" : "none";
       const input = row.querySelector('select, input[type="number"]');
@@ -1032,9 +999,6 @@ class QwenImage21EditEditor {
   }
 
   renderReferences() {
-    // Ref 1's own upload/delete handlers call this unconditionally — refresh whichever
-    // of the two UIs sharing that same slot 0 data is actually visible right now (the
-    // full grid in Edit mode, or the single relabeled slot in Enhance mode).
     const row = this.container.querySelector(".musequwen21-ref-row");
     if (row) {
       row.innerHTML = "";
@@ -1049,9 +1013,6 @@ class QwenImage21EditEditor {
     this._scheduleNodeResize();
   }
 
-  // ---- output column: iterative edit loop -----------------------------
-  // Edit mode always previews first. Generate, edit, reroll and enhance keep
-  // result sockets blocked; Confirm releases the current reviewed image.
 
   _buildOutputBox() {
     const box = document.createElement("div");
@@ -1206,10 +1167,6 @@ class QwenImage21EditEditor {
   }
 
   _syncOutputButtons() {
-    // Reset Edit/Confirm only make sense once there's something to act on
-    // (editActive tracks "the third column has been engaged this session" —
-    // purely a client-side UX nicety, Python's own session is the real
-    // source of truth for whether an edit chain actually exists).
     if (this.resetBtn) this.resetBtn.disabled = !this.editActive;
     if (this.confirmBtn) this.confirmBtn.disabled = !this.editActive;
     if (this.enhancePreviewBtn) this.enhancePreviewBtn.disabled = !this.hasPreview;
@@ -1259,27 +1216,10 @@ class QwenImage21EditEditor {
     if (this.statusEl) this.statusEl.textContent = this.editActive
       ? "Ready — keep editing, or Confirm to send this to the output."
       : "Generated.";
-    // [2026-09-22] Clear the action here, after the round-trip that used it
-    // completes — same fix Klein's own renderState() applies. Without this,
-    // whatever action fired last (confirm, apply_edit, reroll...) stays
-    // stuck in state_json forever, so a later plain "Queue Prompt" click
-    // (nothing in this UI touched) silently replays that SAME stale action
-    // again instead of doing an ordinary fresh render — exactly the "hit Run
-    // and nothing happens" bug this fixes. Clearing it immediately on click
-    // instead of here would risk racing app.queuePrompt's own read of the
-    // widget's value for the submission that's still in flight.
     setState(this.stateWidget, { action: null });
     this._scheduleNodeResize();
   }
 
-  // ---- resize sync ----------------------------------------------------
-  // [2026-09-21] Ported directly from Character Sheet H3's own (hard-won)
-  // fix: computeSize must echo a value CACHED from a real, settled
-  // measurement — never the node's own current size (that creates an
-  // unbounded runaway against LiteGraph's grow-only arrange logic) and
-  // never a live offsetHeight read on every call (a momentarily-inflated
-  // reading gets permanently locked in by that same grow-only logic,
-  // since outside Vue nodes mode it never shrinks a node back down).
   _attachAutoResize(timelineWidget) {
     this.timelineWidget = timelineWidget;
     if (this._resizeObserver) this._resizeObserver.disconnect();
@@ -1296,12 +1236,6 @@ class QwenImage21EditEditor {
   }
 
   _resizeOnce() {
-    // [2026-09-22] Same fix as Character Sheet H3/Muse-NeveV4's own resize bug: this used
-    // to read `this.node.size?.[0]` as the WIDTH FLOOR too, which made computeSize's own
-    // width answer circular (computeSize -> arrange -> grows node.size -> read back here
-    // next call -> grows again, no fixed point — the "stupid long thing" bug). Width now
-    // comes only from a fixed cached constant, never from live node.size; height is still
-    // grow-only against the node's CURRENT size so a manual drag-resize is respected.
     if (window.LiteGraph?.vueNodesMode) return;
     if (!this.timelineWidget || !this.node?.setSize || !this.container) return;
     this._syncPanelWidth();
@@ -1356,12 +1290,6 @@ app.registerExtension({
         hideOnZoom: false,
       });
       this._museQwenEditor._cachedContentWidth = 1550;
-      // [2026-09-22] computeSize must report ONLY from cached measurements, never from
-      // live node.size — reading node.size here makes it a circular reference (arrange
-      // grows node.size to match whatever this returns, which this then reads back next
-      // call, growing again with no fixed point). See _resizeOnce's own comment for the
-      // full story — this is the same bug, in the other of the two places it can hide,
-      // already fixed once on Muse-NeveV4 and Character Sheet H3.
       domWidget.computeSize = () => {
         const minWidth = this._museQwenEditor?._cachedContentWidth || 1550;
         const minHeight = this._museQwenEditor?._cachedContentHeight || 480;
@@ -1392,7 +1320,6 @@ app.registerExtension({
     nodeType.prototype.onSerialize = function (data) {
       this._museQwenEditor?._normalizeDatasetWidgets();
       const result = onSerialize?.apply(this, arguments);
-      // LiteGraph may have copied widget values before calling this hook.
       for (const name of ["dataset_views", "dataset_width", "dataset_height"]) {
         const index = this.widgets?.findIndex(w => w.name === name);
         if (index >= 0 && data?.widgets_values) data.widgets_values[index] = this.widgets[index].value;
@@ -1408,9 +1335,6 @@ app.registerExtension({
       return onRemoved ? onRemoved.apply(this, arguments) : undefined;
     };
 
-    // onNodeCreated fires before a loaded workflow's saved widgets_values is
-    // applied — same as Character Sheet H3, re-sync from refs_data here so a
-    // reload actually picks up the saved reference uploads.
     const onConfigure = nodeType.prototype.onConfigure;
     nodeType.prototype.onConfigure = function () {
       const r = onConfigure ? onConfigure.apply(this, arguments) : undefined;
@@ -1426,12 +1350,6 @@ app.registerExtension({
           editor.build();
           editor._scheduleNodeResize();
         }
-        // [2026-09-22] A saved workflow can carry a leftover action (e.g. "confirm")
-        // from whatever was last clicked before it was saved. If this exact node id's
-        // in-process session is still alive (page refresh without a full ComfyUI
-        // restart), a plain "Queue Prompt" click would otherwise silently replay that
-        // stale action instead of doing an ordinary fresh render. Clearing it on load
-        // means a reload always starts clean, same as never having clicked anything.
         if (editor.stateWidget && editor.stateWidget.value && editor.stateWidget.value !== "{}") {
           setState(editor.stateWidget, { action: null, session_id: crypto.randomUUID() });
         }

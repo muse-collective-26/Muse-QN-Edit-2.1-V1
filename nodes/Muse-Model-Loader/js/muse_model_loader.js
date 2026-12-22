@@ -1,12 +1,5 @@
 import { app } from "../../../scripts/app.js";
 
-// [2026-09-18] Canvas-drawn collapsible section headers over real native
-// widgets - copied pattern (not code) from the H3 Unified Loader's
-// zzzzzz_unified_loader_final_ui.js at Andy's request ("model it on the
-// unified loader same style and same look"). Deliberately avoids the whole
-// DOM-widget/addDOMWidget/ResizeObserver/border-radius bug class that the
-// Character Sheet Director's UI went through, since there is no separate DOM
-// element here at all - everything drawn is a real LiteGraph widget row.
 
 const NODE_NAME = "MuseModelLoader";
 

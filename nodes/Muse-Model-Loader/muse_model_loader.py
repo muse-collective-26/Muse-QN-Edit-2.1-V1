@@ -1,23 +1,3 @@
-"""Muse Model Loader.
-
-Generic, hardware-aware model loader: one node for MODEL + CLIP + VAE (+ up to
-5 LoRAs), any plain diffusion_models/GGUF checkpoint - not tied to any one
-model family.
-
-[2026-09-18] Modeled on Muse-MiniMax-H3-Unified-Loader's proven pattern at
-Andy's explicit request (VRAM quality profile with per-profile model slots,
-pinned-memory pool cap, canvas-drawn collapsible section headers on real
-widgets rather than a custom DOM panel - see js/muse_model_loader.js) - but
-made genuinely generic rather than reused directly, since that node's actual
-model loading is hard-wired to H3ModelLoaderAny (from ComfyUI-H3-Multishot),
-which only knows how to load MiniMax H3's own checkpoint format. This node
-loads through plain UNETLoader / ComfyUI-GGUF's UnetLoaderGGUF / CLIPLoader /
-VAELoader / LoraLoaderModelOnly instead, so it works with Krea2 or anything
-else that uses those same stock loaders. Attention/memory patch options were
-deliberately left out per Andy's request - SageAttention is already applied
-globally via this ComfyUI install's own launch flags (--use-sage-attention),
-so a per-node attention section would just be redundant here.
-"""
 from __future__ import annotations
 
 import logging
@@ -29,9 +9,6 @@ LOGGER = logging.getLogger(__name__)
 OFF = "(disabled)"
 GGUF_PREFIX = "[GGUF] "
 
-# Same list CLIPLoader itself offers - kept in sync manually since there's no
-# public constant to import; default "krea2" matches this install's main use
-# case (the Character Sheet Director) without hard-coding to it.
 CLIP_TYPES = [
     "stable_diffusion", "stable_cascade", "sd3", "stable_audio", "mochi", "ltxv",
     "pixart", "cosmos", "lumina2", "wan", "hidream", "chroma", "ace", "omnigen2",
@@ -39,12 +16,6 @@ CLIP_TYPES = [
     "lens", "pixeldit", "ideogram4", "boogu", "krea2", "joyimage", "mage", "minimax",
 ]
 
-# [2026-09-18] Same choices/semantics as the H3 Unified Loader's own pinned-
-# memory control: ComfyUI hardcodes the page-locked RAM buffer ceiling at 40%
-# of total system RAM: a buffer that can't be swapped out, so on a RAM-tight
-# machine it competes with the model set for RAM. "Default" leaves ComfyUI's
-# own value untouched; a number only ever LOWERS the cap (see load() below) -
-# this control can free RAM, never claim more than ComfyUI's own ceiling.
 PINNED_CHOICES = ["Default (40% of RAM)", "16 GB", "14 GB", "12 GB", "10 GB", "8 GB", "6 GB"]
 
 
@@ -64,9 +35,6 @@ def _choices(items, allow_off=True):
 
 
 def _model_files():
-    """Combined diffusion_models + GGUF list, GGUF entries prefixed so
-    _load_model() below can route each one to the loader that actually
-    understands its format without a second combo widget."""
     names = []
     try:
         names += list(folder_paths.get_filename_list("diffusion_models"))
@@ -75,7 +43,7 @@ def _model_files():
     try:
         names += [GGUF_PREFIX + n for n in folder_paths.get_filename_list("unet_gguf")]
     except Exception:
-        pass  # ComfyUI-GGUF not installed, or no gguf folder registered yet
+        pass
     return names
 
 
@@ -171,10 +139,6 @@ class MuseModelLoader:
         return _node("LoraLoaderModelOnly").load_lora_model_only(model, filename, strength)[0]
 
     def load(self, **values):
-        # Apply the pinned-memory pool cap before anything loads. MAX_PINNED_MEMORY
-        # is a live module global read on every pin/evict check, so mutating it
-        # here takes effect for this run. Only ever lowers it (never raises past
-        # ComfyUI's own ceiling) - see PINNED_CHOICES comment above for why.
         pin_choice = str(values.get("pinned_memory_cap", "Default (40% of RAM)"))
         if pin_choice and pin_choice[0].isdigit():
             try:

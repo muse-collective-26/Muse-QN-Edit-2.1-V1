@@ -1,8 +1,3 @@
-"""User-chosen output paths, with ComfyUI's output directory as the default.
-
-No WAS dependency, administrator privileges, whitelist changes, model downloads
-required. Existing files are never overwritten.
-"""
 import os
 from pathlib import Path, PureWindowsPath
 import re
@@ -30,7 +25,6 @@ def _component(value, label, allow_empty=False):
 
 
 def _destination(subfolder):
-    # Read on every save: custom --output-directory and desktop configuration win.
     root = Path(folder_paths.get_output_directory()).expanduser().resolve()
     raw = str(subfolder).replace("{date}", datetime.now().strftime("%Y-%m-%d"))
     raw = raw.replace("[time(%Y-%m-%d)]", datetime.now().strftime("%Y-%m-%d"))
@@ -60,7 +54,6 @@ def save_text(text, subfolder=DEFAULT_FOLDER, filename_prefix="MiniMaxPrompt",
         raise ValueError("Muse Save Text: number padding must be between 1 and 8.")
     if file_extension not in _EXTENSIONS:
         raise ValueError("Muse Save Text: choose a supported text-file extension.")
-    # Encode before creating a file, so invalid Unicode cannot leave an empty output.
     data = text.encode("utf-8")
     destination = _destination(subfolder)
     pattern = re.compile(re.escape(prefix + "_") + r"(\d+)" + re.escape(suffix + file_extension) + "$", re.I)
@@ -74,8 +67,6 @@ def save_text(text, subfolder=DEFAULT_FOLDER, filename_prefix="MiniMaxPrompt",
         path = destination / f"{prefix}_{counter:0{padding}d}{suffix}{file_extension}"
         if len(path.name.encode("utf-8")) > 240:
             raise ValueError("Muse Save Text: shorten the filename prefix or suffix.")
-        # Exclusive creation works across threads/processes, without a shared .tmp
-        # file or replacement of existing files (a frequent Windows lock problem).
         for attempt in range(6):
             try:
                 handle = path.open("xb")
@@ -96,7 +87,6 @@ def save_text(text, subfolder=DEFAULT_FOLDER, filename_prefix="MiniMaxPrompt",
                 handle.flush()
                 os.fsync(handle.fileno())
         except BaseException:
-            # Only remove the new file we successfully created, never an older output.
             try:
                 path.unlink()
             except OSError:
@@ -128,7 +118,6 @@ class MuseSaveText:
 
     def save(self, text, path=DEFAULT_FOLDER, filename_prefix="MiniMaxPrompt",
              filename_suffix="", filename_number_padding=4, file_extension=".txt", subfolder=None):
-        # Accept older API prompts from v1.0 without silently losing their folder.
         requested_path = subfolder if subfolder is not None else path
         try:
             path = save_text(text, requested_path, filename_prefix, filename_suffix,

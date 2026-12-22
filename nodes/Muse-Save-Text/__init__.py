@@ -1,4 +1,3 @@
-"""Muse Save Text — portable, dependency-free ComfyUI text output."""
 from .nodes import MuseSaveText
 
 NODE_CLASS_MAPPINGS = {"MuseSaveText": MuseSaveText}

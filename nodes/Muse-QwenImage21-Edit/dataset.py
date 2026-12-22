@@ -1,4 +1,3 @@
-"""Local RefMod dataset mode: two sheets, reviewed crops, separate portrait outputs."""
 import hashlib
 import json
 import logging
